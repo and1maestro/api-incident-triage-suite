@@ -1,0 +1,18 @@
+# Generated Newman reports (keep folder structure via .gitkeep)
+reports/*
+!reports/.gitkeep
+
+# Node dependencies and logs
+node_modules/
+npm-debug.log*
+
+# Secrets and private Postman environments
+.env
+*.secret.json
+environments/*.local.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

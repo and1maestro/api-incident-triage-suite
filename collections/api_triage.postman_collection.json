@@ -1,0 +1,512 @@
+{
+  "info": {
+    "_postman_id": "8d42937a-2fc5-48a7-82a1-9ca803bddadd",
+    "name": "API Triage",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60658578",
+    "_collection_link": "https://go.postman.co/collection/60658578-8d42937a-2fc5-48a7-82a1-9ca803bddadd?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "01_Health_and_Chaining",
+      "item": [
+        {
+          "name": "01 - API Root Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"X-Github-Request-Id header is present\", function () {",
+                  "    pm.response.to.have.header(\"X-Github-Request-Id\");",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Response body contains user url\", () => {",
+                  "    pm.expect(response).to.have.ownProperty(\"current_user_url\");",
+                  "})"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}",
+              "host": [
+                "{{github_base_url}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - List User Repos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Response is not empty\", () => {",
+                  "    pm.expect(response).to.not.be.empty;",
+                  "});",
+                  "",
+                  "if (response.length > 0) {",
+                  "    pm.collectionVariables.set(\"repo_name\", response[0].name);",
+                  "    pm.collectionVariables.set(\"default_branch\", response[0].default_branch);",
+                  "};"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}/users/{{target_user}}/repos?per_page=5&sort=updated",
+              "host": [
+                "{{github_base_url}}"
+              ],
+              "path": [
+                "users",
+                "{{target_user}}",
+                "repos"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "5"
+                },
+                {
+                  "key": "sort",
+                  "value": "updated"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Get Repo Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Response has right full name\", () => {",
+                  "    let target_user = pm.environment.get(\"target_user\");",
+                  "    let repo_name = pm.collectionVariables.get(\"repo_name\");",
+                  "    pm.expect(response.full_name).to.eql(`${target_user}/${repo_name}`);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has necessary fields\", () => {",
+                  "    let necessary_fields = [\"id\", \"private\", \"default_branch\", \"updated_at\"];",
+                  "    necessary_fields.forEach(field => {",
+                  "        pm.expect(response).to.have.property(field);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}/repos/{{target_user}}/{{repo_name}}",
+              "host": [
+                "{{github_base_url}}"
+              ],
+              "path": [
+                "repos",
+                "{{target_user}}",
+                "{{repo_name}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Check Rate Limit Quota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Early warning before blocking (5 requests or less left)\", () => {",
+                  "    pm.expect(response.resources.core.remaining).to.be.greaterThan(5);",
+                  "});",
+                  "",
+                  "const resetUnix = response.resources.core.reset;",
+                  "const resetDate = new Date(resetUnix * 1000);",
+                  "const utcString = resetDate.toUTCString();",
+                  "console.log(\"Reset time (UTC):\", utcString);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}/rate_limit",
+              "host": [
+                "{{github_base_url}}"
+              ],
+              "path": [
+                "rate_limit"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02_Auth_and_Negative_Cases",
+      "item": [
+        {
+          "name": "05 - Unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Message has expected value\", () => {",
+                  "    pm.expect(response.message).to.eql(\"Bad credentials\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{invalid_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}/user",
+              "host": [
+                "{{github_base_url}}"
+              ],
+              "path": [
+                "user"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Resource Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "let response = pm.response.json();",
+                  "",
+                  "pm.test(\"Message has expected value\", () => {",
+                  "    pm.expect(response.message).to.eql(\"Not Found\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{github_base_url}}/users/nonexistent-to-check-999999",
+              "host": [
+                "{{github_base_url}}"
+              ],
+              "path": [
+                "users",
+                "nonexistent-to-check-999999"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Forbidden Status Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echo_base_url}}/status/403",
+              "host": [
+                "{{echo_base_url}}"
+              ],
+              "path": [
+                "status",
+                "403"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03_Payload_and_SLA_Simulation",
+      "item": [
+        {
+          "name": "08 - Echo POST JSON Payload",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "const sentPayload = JSON.parse(pm.request.body.raw);",
+                  "const expectedAuth = `Bearer ${pm.environment.get(\"invalid_token\")}`;",
+                  "",
+                  "pm.test(\"Server echoed the sent JSON payload\", () => {",
+                  "    pm.expect(response.json).to.eql(sentPayload);",
+                  "});",
+                  "",
+                  "pm.test(\"Authorization Bearer header was received\", () => {",
+                  "    pm.expect(response.headers.authorization).to.eql(expectedAuth);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{invalid_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"test\": \"value\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{echo_base_url}}/post",
+              "host": [
+                "{{echo_base_url}}"
+              ],
+              "path": [
+                "post"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Bad Gateway Detection",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 502\", function () {",
+                  "    pm.response.to.have.status(502);",
+                  "});",
+                  "",
+                  "pm.test(\"Gateway error returns HTML or JSON\", () => {",
+                  "    const contentType = pm.response.headers.get(\"Content-Type\") || \"\";",
+                  "    pm.expect(contentType).to.match(/text\\/html|application\\/json/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echo_base_url}}/status/502",
+              "host": [
+                "{{echo_base_url}}"
+              ],
+              "path": [
+                "status",
+                "502"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 - Latency SLA Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const response = pm.response.json();",
+                  "",
+                  "pm.test(\"Simulated delay parameter is echoed as 1s\", () => {",
+                  "    pm.expect(String(response.delay)).to.eql(\"1\");",
+                  "});",
+                  "",
+                  "pm.test(\"Response latency reflects simulated delay (>= 900ms)\", () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.at.least(900);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{echo_base_url}}/delay/1",
+              "host": [
+                "{{echo_base_url}}"
+              ],
+              "path": [
+                "delay",
+                "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "const maxResponseTime = Number(pm.environment.get(\"max_response_ms\")) || 2500;\r",
+          "const status = pm.response.code;\r",
+          "\r",
+          "pm.test(`Response time is below ${maxResponseTime}ms`, () => {\r",
+          "    pm.expect(pm.response.responseTime).to.be.below(maxResponseTime);\r",
+          "});\r",
+          "\r",
+          "if (status < 500 && pm.response.text().length > 0) {\r",
+          "    pm.test(\"Content-Type header includes application/json\", () => {\r",
+          "        const contentType = pm.response.headers.get(\"Content-Type\") || \"\";\r",
+          "        pm.expect(contentType).to.include(\"application/json\");\r",
+          "    });\r",
+          "}\r",
+          "\r",
+          "if (status >= 400) {\r",
+          "    const requestId = pm.response.headers.get(\"x-github-request-id\") || \"N/A\";\r",
+          "    const timestampUtc = new Date().toISOString();\r",
+          "    const hasAuth = pm.request.headers.has(\"Authorization\");\r",
+          "\r",
+          "    console.log(\r",
+          "        [\r",
+          "            \"[SNAPSHOT]\",\r",
+          "            `UTC: ${timestampUtc}`,\r",
+          "            `Request: ${pm.request.method} ${pm.request.url.toString()}`,\r",
+          "            `Auth: ${hasAuth ? \"Bearer [REDACTED]\" : \"None\"}`,\r",
+          "            `Status: ${status} ${pm.response.status}`,\r",
+          "            `Request-ID: ${requestId}`\r",
+          "        ].join(\" | \")\r",
+          "    );\r",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "repo_name",
+      "value": "Spoon-Knife"
+    },
+    {
+      "key": "default_branch",
+      "value": "main"
+    }
+  ]
+}

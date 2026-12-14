@@ -1,0 +1,59 @@
+name: API Incident Triage Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+    inputs:
+      max_response_ms:
+        description: 'Response time SLA threshold in milliseconds'
+        required: false
+        default: '2500'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  api-triage:
+    name: Run Newman Triage Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Newman and htmlextra reporter
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Prepare reports directory
+        run: mkdir -p reports
+
+      - name: Run API Incident Triage collection
+        env:
+          MAX_RESPONSE_MS: ${{ inputs.max_response_ms || '2500' }}
+        run: |
+          newman run collections/api_triage.postman_collection.json \
+            -e environments/public.postman_environment.json \
+            --env-var "max_response_ms=${MAX_RESPONSE_MS}" \
+            -r cli,htmlextra \
+            --reporter-htmlextra-export reports/triage_report.html \
+            --reporter-htmlextra-title "API Incident Triage Report"
+
+      - name: Upload HTML triage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-triage-html-report
+          path: reports/triage_report.html
+          retention-days: 14
+          if-no-files-found: warn
