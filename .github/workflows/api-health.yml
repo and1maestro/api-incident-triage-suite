@@ -41,13 +41,17 @@ jobs:
       - name: Run API Incident Triage collection
         env:
           MAX_RESPONSE_MS: ${{ inputs.max_response_ms || '2500' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           newman run collections/api_triage.postman_collection.json \
             -e environments/public.postman_environment.json \
             --env-var "max_response_ms=${MAX_RESPONSE_MS}" \
+            --env-var "github_token=${GITHUB_TOKEN}" \
             -r cli,htmlextra \
             --reporter-htmlextra-export reports/triage_report.html \
-            --reporter-htmlextra-title "API Incident Triage Report"
+            --reporter-htmlextra-title "API Incident Triage Report" \
+            --reporter-htmlextra-skipHeaders "Authorization" \
+            --reporter-htmlextra-skipEnvironmentVars "github_token"
 
       - name: Upload HTML triage report
         if: ${{ !cancelled() }}
