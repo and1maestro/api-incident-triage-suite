@@ -63,7 +63,7 @@ npm install -g newman-reporter-htmlextra
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/<your-username>/api-incident-triage-suite.git
+git clone https://github.com/and1maestro/api-incident-triage-suite.git
 cd api-incident-triage-suite
 ```
 
